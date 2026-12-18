@@ -1,7 +1,8 @@
 let atTitle=true,returnPage=''
 const bindings=[
  ['Desplazamiento',[['W A S D','Mover'],['Shift','Correr'],['Espacio','Saltar'],['Ratón','Girar cámara'],['Rueda','Acercar / alejar'],['Doble clic central','Centrar cámara']]],
- ['Acción',[['Clic derecho','Mantener para apuntar'],['Clic izquierdo','Disparar o usar módulo'],['1 / 2','Elegir lateral'],['R','Recargar o girar pieza'],['V','Golpe cercano'],['G','Expulsar módulo']]],
+ ['Acción',[['Clic derecho','Mantener para apuntar'],['Clic izquierdo','Disparar o usar módulo'],['R','Recargar'],['V','Golpe cercano']]],
+ ['Módulos',[['1 / 2','Lateral izquierdo / derecho'],['F','Acoplar pieza resaltada o sostenida'],['X','Atraer o soltar'],['R','Girar pieza sostenida'],['G','Expulsar módulo']]],
  ['Robot y menús',[['E','Activar o apagar escudo'],['T','Linterna'],['Q','Panel solar'],['Tab','Taller de módulos'],['M','Mapa'],['C','Cooperativo'],['Esc / P','Pausa']]]
 ]
 function actionButton(parent,text,handler,primary=false){

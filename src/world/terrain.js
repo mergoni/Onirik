@@ -10,6 +10,14 @@ function elevation(x,y){
  return .09*sin(2*x)*cos(1.6*y)+.047*sin(3*y+.6*x)+.014*cos(5*x+4*y)+.39*hill(1.45,-1.15,1.05)+.52*hill(-2.8,2.5,1.55)+.42*hill(3.6,3.8,1.2)-.29*hill(-1.48,-.74,.67)-.34*hill(2.45,1.56,.8)-.29*hill(-3.9,-3.65,1.1)
 }
 for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)heights[j*(N+1)+i]=elevation(i*STEP-EDGE,j*STEP-EDGE)
+// A level foundation with a gradual transition back into the valley.
+const deckZ=heights[N/2*(N+1)+N/2]
+const deckDistance=(x,y)=>Math.max(Math.abs(x)-.28,Math.abs(y+.22)-.099)
+for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+ const t=clamp((deckDistance(i*STEP-EDGE,j*STEP-EDGE)-STEP)/.18,0,1)
+ const index=j*(N+1)+i
+ heights[index]=deckZ+(heights[index]-deckZ)*t*t*(3-2*t)
+}
 // Use the same diagonal as the terrain mesh for the walkable surface.
 function groundZ(x,y){
  let u=clamp((x+EDGE)/STEP,0,N-.00001),v=clamp((y+EDGE)/STEP,0,N-.00001)

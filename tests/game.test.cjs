@@ -76,7 +76,7 @@ test('La página local carga todos los scripts en orden',()=>{
  damage(100);assert.equal(life,0);assert.equal(energy,charge);assert.equal(loose.size,parts)
  for(let i=0;i<810;i++)tick(.01)
  assert.equal(life,100);assert(dist(enemy,pos)>1.7)
- fitSide(0,4);assert(loose.has(0)&&!loose.has(4))
+ fitSide(0,SHIELD);assert(loose.has(0)&&!loose.has(SHIELD))
  powerSwitch();removePack();installPack(0);assert.equal(batteryIndex,0)
  `,ctx)
 })
@@ -168,3 +168,94 @@ test('Tres jugadores, pausa, salida y reutilización de plaza',()=>{
  host('connect(true);assert.equal(rtc.links.size,2);connect(true);assert.equal(rtc.links.size,2)')
 })
 
+test('Las patas detectan rocas y troncos sin cambiar la altura del suelo',()=>{
+ vm.runInContext(`
+ startPlay()
+ render()
+ const found=new Set()
+ for(const faces of footCells.values())for(const f of faces){
+  if(found.has(f.material))continue
+  const det=f.ux*f.vy-f.uy*f.vx
+  const x=f.x+(f.vy-f.uy)/(3*det),y=f.y+(f.ux-f.vx)/(3*det)
+  const ground=point(x,y),support=footSupport(x,y)
+  if(support.material!==f.material||support[2]-ground[2]<.004||support[2]-ground[2]>.026)continue
+  const center=point(x-.045,y+.045)
+  center[2]=ground[2]
+  assert.equal(foothold(center,ground)[2],support[2])
+  assert.equal(footSurface(support),f.material)
+  assert.deepEqual(point(x,y),ground)
+  found.add(f.material)
+ }
+ assert(found.has('stone')&&found.has('wood'))
+ `,loadGame())
+})
+test('Rayo integrado, acople con F y cambio seguro de batería',()=>{
+ vm.runInContext(`
+ startPlay()
+ precision=true
+ centerMouse()
+ tilt=-.92
+ aimBlend=1
+ cameraDistance=.45
+ fov=46
+ function place(id){
+  const o=loose.get(id)
+  o.p=add(aim().ground,UP,.014)
+  assert.equal(nearestModule()?.id,id)
+ }
+ assert(loose.has(4))
+ place(SHIELD)
+ press('x');assert.equal(held.id,SHIELD)
+ press('2');press('r');render();press('f')
+ assert.equal(mounts[1],SHIELD);assert(!held&&loose.has(1))
+ press('e');render();assert(shieldOn)
+ place(6);press('x');press('f')
+ assert.equal(batteryIndex,1);assert(!service&&hp===100&&loose.has(5))
+ place(2);press('1');press('f');assert.equal(mounts[0],2)
+ `,loadGame())
+})
+test('Selección de los cinco puestos desde el inicio sin apuntar',()=>{
+ vm.runInContext(`
+ startPlay()
+ for(const bay of testBays){
+  const o=loose.get(bay.id)
+  const axis=unit([bay.x,bay.y,0])
+  down=scale(axis,-1);right=cross(down,UP)
+  assert.equal(precision,false)
+  assert.equal(nearestModule(),o)
+  assert.equal(groundZ(bay.x,bay.y),deckZ)
+ }
+ down=[0,1,0];right=[1,0,0]
+ const selected=nearestModule()
+ press('x');assert.equal(held,selected)
+ stepParts(.01);press('f')
+ assert.equal(mounts[slot],selected.id)
+ down=[0,-1,0]
+ assert.equal(nearestModule(),null)
+ `,loadGame())
+})
+test('Multitool extrae cobre, se detiene al soltar y agota la veta',()=>{
+ vm.runInContext(`
+ startPlay()
+ press('f')
+ assert.equal(mounts[slot],4)
+ centerMouse()
+ const axis=unit([.38,-.29,0])
+ down=scale(axis,-1);right=cross(down,UP)
+ let found=false
+ for(let i=25;i<86;i++){
+  tilt=-i*pi/180
+  if(aim().vein?.id===0){found=true;break}
+ }
+ assert(found)
+ fire=true
+ for(let i=0;i<60;i++)updateMining(.01)
+ assert.equal(copper,1)
+ render()
+ fire=false;updateMining(1)
+ assert.equal(activeVein,-1);assert.equal(copper,1)
+ fire=true
+ for(let i=0;i<500;i++)updateMining(.01)
+ assert.equal(copper,8);assert.equal(veins[0].left,0)
+ `,loadGame())
+})

@@ -90,7 +90,7 @@ surface.addEventListener('mousedown',e=>{
   centerMouse()
   precision=true;cue('switch',null,.5)
  }
- if(e.button===0){if(mounts[slot]===4){manipulate();return}fire=true;attack(false)}
+ if(e.button===0){fire=true;attack(false)}
 })
 window.addEventListener('mouseup',e=>{
  if(e.button===0){fire=false;if(!precision)centerMouse()}

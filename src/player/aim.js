@@ -28,7 +28,7 @@ function sliders(body){
 function aim(){
  const angle=gl?tilt:0,F=gl?focalSize():R,cy=gl?H*centerY():Y
  const px=mx-W/2,py=my-cy,sy=sin(angle),cz=cos(angle)
- let target=null
+ let target=null,vein=null
  let x=px/F,t=py/F,limited=false
  if(gl){
   const u=x/cameraDistance,v=t/cameraDistance
@@ -54,6 +54,10 @@ function aim(){
     depth=min(depth,along-Math.sqrt(chord/dot(ray,ray)))
    }
   }
+  if(mounts[slot]===4){
+   vein=pickVein(eye,ray,depth)
+   if(vein)depth=vein.depth
+  }
   target=add(eye,ray,depth)
 
  }
@@ -62,5 +66,5 @@ function aim(){
  const offset=relative(target||ground)
  const side=dot(offset,right),forward=dot(offset,down)
  const angleToCursor=Math.hypot(side,forward)<.012?heading:Math.atan2(side,forward)
- return {ground,target:target||ground,angleToCursor,x:px,y:py,cy,limited}
+ return {ground,vein,target:target||ground,angleToCursor,x:px,y:py,cy,limited}
 }

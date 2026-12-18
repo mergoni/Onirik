@@ -17,10 +17,12 @@ function press(k){
   manualLight=!lightRequested();cue('switch')
   notice(manualLight?(energy>0?'Linterna encendida':'Batería agotada'):'Linterna apagada')
  }
+ if(k==='f')return equipTarget()
+ if(k==='x')return manipulate()
  if(k==='e')toggleShield()
  if(k==='q')toggleSolar()
  if(k==='shoot'){fire=true;attack(false)}
- if(k==='1'||k==='2'){const i=+k-1;if(mounts[i]===-1)return notice('Anclaje vacío · Tab');if(slot!==i){releasePart();cue('switch');slot=i;reload=0}}
+ if(k==='1'||k==='2'){const i=+k-1;if(slot!==i){cue('switch');slot=i;reload=0}}
  if(k==='g'&&mounts[slot]>=0){const id=mounts[slot];fitSide(slot,-1);notice(partName(id)+' · Expulsado')}
  if(k==='r'){if(held){held.a+=pi/12;cue('switch')}else refill()}
  if(k===' '&&ready<=0&&energy>=1.5){
@@ -41,7 +43,7 @@ onkeydown=e=>{
   return
  }
  if(!locked()&&!e.repeat&&['w','a','s','d'].includes(k)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)captureMouse()
- if(e.ctrlKey||e.metaKey||e.altKey||!['w','a','s','d',' ','e','q','t','p','c','arrowup','arrowdown','arrowleft','arrowright','shift','g','r','1','2','v','tab','m','escape'].includes(k))return
+ if(e.ctrlKey||e.metaKey||e.altKey||!['w','a','s','d',' ','f','x','e','q','t','p','c','arrowup','arrowdown','arrowleft','arrowright','shift','g','r','1','2','v','tab','m','escape'].includes(k))return
  e.preventDefault();if(!e.repeat)press(k)
 }
 onkeyup=e=>keys.delete(e.key.toLowerCase())

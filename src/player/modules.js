@@ -1,5 +1,5 @@
 let bay=0
-const mounts=[0,1],tools=[{name:'Escáner'},{name:'Reparador'},{name:'Multiherramienta'}],modules=[...guns,...tools]
+const mounts=[0,1],tools=[{name:'Escáner'},{name:'Reparador'},{name:'Multitool'}],modules=[...guns,...tools]
 const SHIELD=7
 modules[SHIELD]={name:'Escudo de energía'}
 let shieldOn=false,shieldFlash=0
@@ -28,25 +28,14 @@ function emitter(f){
  tube(f,8,3,14,12,0x4ddcff,8)
  tube(f,11,3,9,7,0x1f5166,8)
 }
-function shieldField(p,h,flash){
- const f=frameAt(add(p,UP,h+.066))
- for(let j=0;j<(flash?5:2);j++){
-  const z=flash?.034*(j-1):.022*j+.008*sin(time*2)
-  const r=Math.sqrt(.128**2-z*z)
-  const point=a=>[r*cos(a),r*sin(a),z]
-  for(let i=0;i<32;i++){
-   const a=i*tau/32+time*.35
-   branch(f,point(a),point(a+(flash?.195:.136)),.00085,.00085,flash?0xcaffff:0x49dafa,3)
-  }
- }
-}
 const bayNames=['Izquierdo','Derecho','Trasero']
 const loose=new Map()
 // The unequipped starter parts remain at the landing site.
-for(const [id,x,y] of [[SHIELD,.17,.055],[4,-.09,-.16],[2,-.24,-.07],[3,.23,-.08],[6,.09,-.19]]){
+const testBays=[2,SHIELD,4,3,6].map((id,i)=>({id,x:(i-2)*.108,y:-.22}))
+for(const {id,x,y} of testBays){
  const p=point(x,y)
  p[2]+=.014
- loose.set(id,{id,p,a:Math.atan2(x,-y),velocity:null})
+ loose.set(id,{id,p,a:0,velocity:null})
 }
 let held=null
 const partName=id=>modules[id]?modules[id].name:batteries[id-5].name
@@ -76,10 +65,9 @@ function fitSide(side,id){
  if(service||side<0||side>1||id===mounts[side]||mounts.includes(id)&&id>=0)return
  if(id>=0&&!dock(id))return
  const old=mounts[side]
- if(old===4&&held)releasePart()
  if(old===SHIELD)shieldOn=false
  if(old>=0)eject(old,side)
- if(held&&id>=0&&id!==4)releasePart()
+ if(held&&id>=0)releasePart()
  mounts[side]=id;reload=0;fire=false
  slot=id>=0?side:mounts[1-side]>=0?1-side:side
 }
@@ -87,18 +75,58 @@ function releasePart(){
  if(!held)return
  cue('switch');held.vz=0;held.velocity=[0,0,0];held.spin=0;held=null
 }
+let nearbyFocus=null
+function proximityTarget(){
+ // Look toward a part with the camera, even while backing away or standing still.
+ let choice=null,best=Infinity
+ for(const o of loose.values()){
+  if(o.velocity||!accessible(o))continue
+  const delta=relative(o.p),distance=dist(o.p,pos)
+  const forward=-dot(delta,down)
+  if(distance>.34||forward<distance*.25)continue
+  const lateral=Math.abs(dot(delta,right))
+  const score=distance*.45+lateral+(o===nearbyFocus?-.014:0)
+  if(score<best){choice=o;best=score}
+ }
+ nearbyFocus=choice
+ return choice
+}
 function nearestModule(){
- const cursor=precision?aim().ground:pos
+ if(!precision)return proximityTarget()
+ const fallback=gl?null:aim().ground
  let best=null,score=Infinity
  for(const o of loose.values()){
-  let d=dist(o.p,cursor)
-  if(precision&&gl){const [x,y,z]=project(o.p,tilt),f=lensPixels()/max(.001,cameraDistance-z);d=Math.hypot(x*f+W/2-mx,y*f+H*centerY()-my)}
-  if(d<score&&accessible(o)){score=d;best=o}
+  if(!accessible(o))continue
+  let d=fallback?dist(o.p,fallback)/.045:Infinity
+  if(gl){
+   const [x,y,z]=project(o.p,tilt)
+   if(cameraDistance-z<.03)continue
+   const f=lensPixels()/(cameraDistance-z)
+   const pixels=Math.hypot((x+shoulderOffset())*f+W/2-mx,y*f+H*centerY()-my)
+   d=pixels/clamp(.032*f,24,72)
+  }
+  if(d<=1&&d<score){best=o;score=d}
  }
  return best
 }
+function equipTarget(){
+ const o=held||nearestModule()
+ if(!o)return notice('Acércate y mira hacia una pieza')
+ if(modules[o.id]){
+  fitSide(slot,o.id)
+ }else{
+  if(batteryIndex<0||!accessible(o))return
+  // The switch is atomic while the simulation is stopped in this input event.
+  powerSwitch()
+  removePack()
+  installPack(o.id-5)
+  powerSwitch()
+ }
+ notice(partName(o.id)+' · Acoplado')
+}
 function manipulate(){
  if(held){releasePart();return}
+ if(depleted||energy<=0)return notice("Sin energía")
  const o=nearestModule()
  if(!o)return notice('Acércate a un módulo suelto')
  cue('dock');held=o;started=true
@@ -117,8 +145,9 @@ function settlePart(o){
 }
 function stepParts(dt){
  for(const o of loose.values()){
+  if(o===held&&depleted)releasePart()
   if(o===held){
-   const delta=relative(aim().ground),len=Math.hypot(delta[0],delta[1])
+   const delta=precision?relative(aim().ground):scale(down,-.17),len=Math.hypot(delta[0],delta[1])
    const dir=len>.01?[delta[0]/len,delta[1]/len,0]:facing(pos,false)
    let target=pos
    for(let r=.055;r<=clamp(len,.13,.39);r+=.015){
@@ -147,14 +176,6 @@ function stepParts(dt){
   }
  }
 }
-function claw(f){
- block(f,0,0,0,20,25,17,0x354959)
- for(const k of [-1,1]){
-  block(f,k*10,14,0,5,22,12,0xeaa543)
-  block(f,k*8,25,0,7,5,10,0x72fce4)
- }
- block(f,0,8,8,11,10,4,0x72fce4)
-}
 function drawLoose(o,selected=false){
  if(dist(pos,o.p)>2.5||dist(pos,o.p)>.42&&!sees(o.p))return
  const {id,p,a}=o,f=frameAt(p,[sin(a),cos(a),0],.00089)
@@ -170,7 +191,7 @@ function drawLoose(o,selected=false){
  }else if(id===3){
   block(f,0,0,0,19,30,21,0xbb5738)
   block(f,0,0,11,5,16,2,0xf6edcb);block(f,0,0,11,14,5,2,0xf6edcb)
- }else if(id===4)claw(f)
+ }else if(id===4)miningTool((x,y,z)=>f(x,y-20,z-116))
  else if(id===SHIELD)emitter(f)
  else{
   block(f,0,0,0,40,46,24,0x283333)
@@ -180,20 +201,15 @@ function drawLoose(o,selected=false){
  if(selected||o===held){
   for(const k of [-1,1])block(f,k*24,0,0,2,36,2,0x7affdc)
  }
- if(o===held){
-  const from=add(add(pos,cross(facing(pos,false),UP),slot?-.043:.043),UP,.075+height)
-  for(let i=1;i<15;i++)block(frameAt(add(from,add(p,from,-1),i/15)),0,0,0,.004,.004,.004,0x77ffe3)
- }
 }
 function useTool(id){
+ if(id===4)return
  if(id===SHIELD)return toggleShield()
- if(id===4)return manipulate()
  if(energy<4)return notice('Energía insuficiente')
  if(id===2){
-  let n=0
-  for(const o of loose.values())if(dist(pos,o.p)<2.8)n++
+  const n=veins.filter(v=>v.left&&dist(pos,v.p)<2.8).length
   cue('scan')
-  notice('Escáner · '+n+' módulos cercanos')
+  notice('Escáner · '+n+' vetas cercanas')
  }else if(id===3){
   if(hp>=100)return notice('Chasis intacto')
   cue('repair');hp=min(100,hp+25);notice('Chasis reparado')

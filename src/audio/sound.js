@@ -85,6 +85,7 @@ const bank={
  insect:Array.from({length:4},(_,i)=>['sine',3380,3500,.048,.017,i*.085])
 }
 function footSurface(p){
+ if(p.material)return p.material
  if(wet(p))return 'water'
  if(p[2]<-.109)return 'sand'
  const [x,y]=p,r=.012

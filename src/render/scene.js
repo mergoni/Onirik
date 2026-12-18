@@ -81,18 +81,31 @@ function drawWorld(){
  drawTerrain(focal)
  gl.uniform1f(loc('scenery'),0)
  if(life&&sees(enemy))bot(enemy,true)
- const selection=mounts[slot]===4&&!held?nearestModule():null
+ const selection=!held&&!fire&&!modal.open&&!net.paused?nearestModule():null
+ const markerPart=$('#partFocus')
+ markerPart.hidden=true
+ if(selection&&!precision){
+  const [x,y,z]=project(add(selection.p,UP,.041),tilt)
+  const scale=focal/max(.01,distance-z)
+  const px=W/2+(x+shoulderOffset())*scale,py=H*centerY()+y*scale
+  if(z<distance&&px>0&&px<W&&py>0&&py<H){
+   markerPart.hidden=false
+   markerPart.textContent=partName(selection.id)
+   markerPart.style.left=clamp(px,90,W-90)+'px'
+   markerPart.style.top=max(36,py)+'px'
+  }
+ }
  for(const o of loose.values())drawLoose(o,o===selection)
  for(const peer of net.players.values()){
   for(const o of peer.drops)drawLoose(o)
   drawPartner(peer)
  }
  bot(pos,false)
- if(shieldOn)shieldField(pos,height,time<shieldFlash)
- for(const peer of net.players.values())if(peer.shield&&peer.mounts.includes(SHIELD))shieldField(peer.p,peer.height,peer.flash)
+ drawMining()
  drawShots()
  ioBodies(lights)
  draw(dynamicMesh,upload(dynamicMesh,gl.DYNAMIC_DRAW))
+ drawShields()
  ioHalos(lights)
  let marker=$('#marker');marker.hidden=true
  let [x,y,z]=project(add(enemy,UP,.05),tilt)
@@ -139,7 +152,7 @@ function render(){
 
  }
  const reticle=$('#reticle')
- reticle.hidden=modal.open||(!precision&&!fire&&hitFlash<=0&&!(gl&&started&&gun()))
+ reticle.hidden=modal.open||(!precision&&!fire&&gl&&!$('#partFocus').hidden)||(!precision&&!fire&&hitFlash<=0&&!(gl&&started&&(gun()||mounts[slot]===4)))
  surface.style.cursor=locked()?'none':'pointer'
  if(!reticle.hidden){
   reticle.classList.toggle('dot',!precision&&hitFlash<=0)
@@ -167,15 +180,50 @@ function render(){
  $('#goal').textContent='D'+(Math.floor((worldHours+1e-9)/24)+1)+' · '+Math.round(pos[2]*100)+' m'
  $('#tip').textContent=net.paused?pauseLabel():time<until?msg:energy<6?(skyNow.solar>0?'Q · Despliega los paneles al sol':'Sin sol · Tab para cambiar la batería'):desktop()&&!locked()?'Haz clic para jugar · Esc para pausar':!started?'Tab · Inventario     M · Mapa':wet(pos)?'Agua · Mayor consumo':''
  const active=gun(),id=mounts[slot]
- if(id===4&&time>=until&&!net.paused){
+ if(!fire&&started&&time>=until&&!net.paused){
   const target=held||nearestModule()
-  $('#tip').textContent=held?partName(held.id)+' · R Girar · Clic Soltar · Tab Acoplar':target?'Clic · Levantar '+partName(target.id):'Acércate a una pieza · Clic derecho para apuntar'
+  if(target){
+   const side=modules[target.id]?(slot?'derecha':'izquierda'):'batería'
+   $('#tip').textContent=partName(target.id)+' · F Acoplar ('+side+') · '+(held?'X Soltar · R Girar':'X Atraer')
+  }
  }
  $('#weapon').textContent=(shieldOn?'◇ ESCUDO · ':'')+(slot?'D · ':'I · ')+(modules[id]?.name||'Vacío')
  $('#stance').textContent=precision?'Precisión':ready>0?'Salto '+ready.toFixed(1)+' s':''
- const ammo=active?active.ammo+' <small>/ '+active.max+'</small>':id===3?'+25':id===2?'RADAR':id===4?'PINZA':'—'
+ const ammo=id===4?copper+' <small>Cu</small>':active?active.ammo+' <small>/ '+active.max+'</small>':id===3?'+25':id===2?'RADAR':'—'
  if($('#ammo').dataset.value!==ammo){$('#ammo').innerHTML=ammo;$('#ammo').dataset.value=ammo}
  $('#ammo').style.color=!active||active.ammo?'':'#ff8769'
- $('#reserve').textContent=active?(reload?'Recargando…':active.reserve?'Reserva · '+active.reserve:'Sin reserva'):id<0?'Tab · Acoplar':'Clic · Usar'
+ $('#reserve').textContent=id===4?miningHint():active?(reload?'Recargando…':active.reserve?'Reserva · '+active.reserve:'Sin reserva'):id<0?'Tab · Acoplar':'Clic · Usar'
 
+}
+
+function shieldField(p,axis,h,flash,side,rig){
+ const base=frameAt(p,axis,legUnit)
+ const body=chassis(rig,axis,(rig.bounce||0)+h/legUnit)
+ const sign=side===0?1:-1
+ const frame=(x,y,z)=>base(...body(sign*44+x,2+y,83+z))
+ // Wrap the grid around a convex front with chamfered corners.
+ function vertex(i,j){
+  const u=i/20,v=j/10
+  const z=v*2-1
+  const a=(2*u-1)*(.68-.16*max(0,Math.abs(z)-.6)/.4)
+  const radius=78-9*z*z
+  const q=frame(radius*sin(a)+sign*11,radius*cos(a)-18,z*64)
+  vertices.push(...q,0,0,1,u,v,flash?1:0)
+ }
+ for(let i=0;i<20;i++)for(let j=0;j<10;j++){
+  vertex(i,j);vertex(i+1,j);vertex(i+1,j+1)
+  vertex(i,j);vertex(i+1,j+1);vertex(i,j+1)
+ }
+}
+function drawShields(){
+ if(shieldOn)shieldField(pos,facing(pos,false),height,time<shieldFlash,mounts.indexOf(SHIELD),rigs[0])
+ for(const peer of net.players.values()){
+  if(peer.shield&&peer.hp>0&&peer.mounts.includes(SHIELD))
+   shieldField(peer.p,[sin(peer.angle),cos(peer.angle),0],peer.height,peer.flash,peer.mounts.indexOf(SHIELD),peer.rig)
+ }
+ if(!vertices.length)return
+ gl.uniform1f(loc('auraPass'),2)
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false)
+ draw(dynamicMesh,upload(dynamicMesh,gl.DYNAMIC_DRAW))
+ gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(loc('auraPass'),0)
 }

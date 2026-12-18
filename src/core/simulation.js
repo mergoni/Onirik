@@ -43,10 +43,10 @@ function tick(dt){
  const driving=speed>0&&(x!==0||y!==0)
  walking=driving?pace>0:pace>.004
  // Steering follows actual travel, including braking.
- const facingGoal=(precision||fire)?aim().angleToCursor:walking?Math.atan2(vx,vy):heading
+ const facingGoal=(precision||fire||held)?aim().angleToCursor:walking?Math.atan2(vx,vy):heading
  const error=facingGoal-heading
  const turn=Math.atan2(sin(error),cos(error))*(smoothing?1-Math.exp(-(precision?1650:1000)*dt/smoothing):1)
-  if(!depleted)heading+=precision?clamp(turn,-2.8*dt,2.8*dt):fire?turn:clamp(turn,-4.2*dt,4.2*dt)
+  if(!depleted)heading+=precision||held?clamp(turn,-2.8*dt,2.8*dt):fire?turn:clamp(turn,-4.2*dt,4.2*dt)
 
  wing=max(0,min(1,wing+(panels?4:-4)*dt))
  if(walking)move(vx/pace,vy/pace,dt*pace)
@@ -54,6 +54,7 @@ function tick(dt){
  advanceJump(dt)
  energy=min(100,max(0,energy+dt*(solarRate()-(shieldOn?.35:0)-(walking?(water?1.6:.58)*(run?1.75:1):.065))))
 
+ updateMining(dt)
  if(gun()&&fire)attack(false)
  if(!life&&(!coop||hostMode)){
   respawnDelay-=dt

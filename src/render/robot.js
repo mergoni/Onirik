@@ -40,7 +40,7 @@ function jumpPose(rig,base,elapsed){
   }
   const tucked=base(l.k*(56-10*fold),l.j*(50-8*fold),0)
   const blend=smooth(0,.34,phase)
-  const support=snap(add(l.launch,add(tucked,l.launch,-1),blend))
+  const support=foothold(rig.center,add(l.launch,add(tucked,l.launch,-1),blend))
   // Fade from ground-relative to chassis-relative feet in the air.
   const plane=rig.center[2]+rig.gx*(support[0]-rig.center[0])+rig.gy*(support[1]-rig.center[1])
   const slopeOffset=(plane-support[2])/legUnit
@@ -53,16 +53,19 @@ function advanceRig(p,bad,dt,elapsed=jumpTime){
  if(!rig.center||dist(rig.center,p)>.35){
   rig.center=p;rig.group=1;rig.progress=1;rig.bounce=0;rig.compression=0;rig.springSpeed=0;rig.planted=0
   rig.legs=[-1,1].flatMap(k=>[-1,1].map(j=>{
-   const home=snap(base(56*k,50*j,0))
-   return {k,j,home,point:home,lift:0}
+   const home=foothold(p,base(56*k,50*j,0))
+   return {k,j,home,rest:base(56*k,50*j,0),point:home,lift:0}
   }))
  }
  balance(rig,p,dt)
  const legs=rig.legs
  let speed=0
  for(const leg of legs){
-  const home=snap(base(56*leg.k,50*leg.j,0))
-  leg.delta=add(home,leg.home,-1)
+  const rest=base(56*leg.k,50*leg.j,0)
+  const home=foothold(p,rest)
+  // Predict travel from the chassis, excluding shifts caused by obstacle edges.
+  leg.delta=add(rest,leg.rest||rest,-1)
+  leg.rest=rest
   speed=max(speed,magnitude(leg.delta)/legUnit/dt)
   leg.home=home
  }
@@ -90,8 +93,8 @@ function advanceRig(p,bad,dt,elapsed=jumpTime){
   for(const leg of legs){
    leg.lift=max(0,leg.lift-100*dt)
    const spread=rig.drop*.36
-   const target=snap(base((56+spread)*leg.k,(50+spread)*leg.j,0))
-   leg.point=snap(add(leg.point,add(target,leg.point,-1),1-Math.exp(-20*dt)))
+   const target=foothold(p,base((56+spread)*leg.k,(50+spread)*leg.j,0))
+   leg.point=foothold(p,add(leg.point,add(target,leg.point,-1),1-Math.exp(-20*dt)))
   }
   return
  }
@@ -117,8 +120,10 @@ function advanceRig(p,bad,dt,elapsed=jumpTime){
  const t=rig.progress,ease=t*t*(3-2*t),arc=sin(pi*t)**1.35
  for(const l of legs)if(l.k*l.j===rig.group){
   const lead=min(.57*rig.duration/dt,17*legUnit/max(1e-10,magnitude(l.delta)))
-  const landing=snap(add(l.home,l.delta,lead))
-  l.point=snap(add(scale(l.from,1-ease),landing,ease))
+  const landing=foothold(p,add(l.rest,l.delta,lead))
+  const swing=add(scale(l.from,1-ease),landing,ease)
+  l.point=foothold(p,swing)
+  if(l.from.material||landing.material)l.point[2]=max(l.point[2],swing[2])
   l.lift=arc*min(8,3+magnitude(add(landing,l.from,-1))/legUnit*.095)
  }
  rig.bounce+=arc*1.25
@@ -171,7 +176,7 @@ function drawLeg(base,p,axis,leg,body){
   let lo=0,hi=1
   for(let i=0;i<9;i++){
    const t=(lo+hi)*.5,x=hip[0]+delta[0]*t,y=hip[1]+delta[1]*t
-   const q=base(x,y,0),z=(groundZ(q[0],q[1])-p[2])/legUnit+lift+5
+   const q=base(x,y,0),z=(footSupport(q[0],q[1])[2]-p[2])/legUnit+lift+5
    if((x-hip[0])**2+(y-hip[1])**2+(z-hip[2])**2>reach2)hi=t
    else{lo=t;contact=q;target[0]=x;target[1]=y;target[2]=z}
   }
@@ -211,7 +216,7 @@ function drawLeg(base,p,axis,leg,body){
  }
  // A small rubber pad follows the local surface within the ankle stop.
  const r=.006,x=contact[0],y=contact[1]
- const gx=(groundZ(x+r,y)-groundZ(x-r,y))/(2*r),gy=(groundZ(x,y+r)-groundZ(x,y-r))/(2*r)
+ const gx=(footSupport(x+r,y)[2]-footSupport(x-r,y)[2])/(2*r),gy=(footSupport(x,y+r)[2]-footSupport(x,y-r)[2])/(2*r)
  const incline=(1-smooth(2,18,lift))*min(1,Math.tan(legSpec.soleTilt)/max(.0001,Math.hypot(gx,gy)))
  const normal=unit([-(gx*u[0]+gy*u[1])*incline,-(gx*v[0]+gy*v[1])*incline,1])
  const tangent=unit(cross(normal,radial)),pad=frame(ankle,tangent,cross(normal,tangent),normal)
@@ -278,6 +283,7 @@ function sideModule(f,k){
  block(f,32*k,2,83,8,25,17,0x1f242b)
  block(f,36*k,2,83,3,16,7,0x949da2)
  if(id<0)return
+ if(id===4)return miningTool(turretFrame(index))
  if(id===SHIELD)return emitter((x,y,z)=>f(44*k+x,y,83+z))
  if(id<2){
   const rail=turretFrame(index)
@@ -289,15 +295,13 @@ function sideModule(f,k){
   block(f,44*k,0,83,16,20,16,0x27373f)
   const dish=(x,y,z)=>f(45*k+x,y,z)
   tube(dish,91,7,7,14,0x7a8d98,12);tube(dish,98,2,12,12,0x49e6ee,12)
- }else if(id===4){
-  claw((x,y,z)=>f(44*k+x,y,83+z))
  }else{
   block(f,44*k,1,82,19,30,21,0xbb5738)
   block(f,44*k,1,93,5,16,2,0xf6edcb);block(f,44*k,1,93,14,5,2,0xf6edcb)
  }
 }
 
-function bot(p,bad){
+function bot(p,bad,carried=held){
  const rig=rigs[+bad],axis=facing(p,bad),base=frameAt(p,axis,.00089)
  if(!rig.legs)advanceRig(p,bad,1/120)
  const jump=bad?0:height/.00089,bounce=rig.bounce+jump
@@ -305,7 +309,19 @@ function bot(p,bad){
  const f=(x,y,z)=>base(...body(x,y,z))
  const dark=0x20272b,joint=0x434542,brass=0xb28b52,coat=bad?0xbb493c:0xeee2c8,signal=bad?0xffb442:0xff563f
  block(f,0,0,36,51,55,17,dark)
- if(!bad)playerShell(f)
+ if(!bad){
+  playerShell(f)
+  const port=(x,y,z)=>f(x,z,46+y)
+  tube(port,34,4,8,7,0x192930,10)
+  tube(port,38,1,5,5,energy>0?0x58dcca:0x39444a,10)
+  if(carried&&!previewRanges){
+   const start=port(0,0,39),delta=add(carried.p,start,-1)
+   for(let i=0;i<16;i++){
+    const t=(i/16-time*.7+Math.ceil(time*.7))%1
+    block(frameAt(add(start,delta,t)),0,0,0,.003,.003,.003,0x77ffe3)
+   }
+  }
+ }
  else{
  shell(f,coat)
  block(f,0,-8,103,29,31,1.4,0x958e7e)

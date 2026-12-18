@@ -1,4 +1,47 @@
 const tiles=[]
+// Index the rendered faces once per sector, including lazy meadow geometry.
+const footCells=new Map()
+const indexedMeadows=new Set()
+function indexSupports(start,material){
+ for(let i=start;i<vertices.length;i+=27){
+  const [x,y,z]=vertices.slice(i,i+3)
+  const dx=vertices[i+9]-x,dy=vertices[i+10]-y,dz=vertices[i+11]-z
+  const ex=vertices[i+18]-x,ey=vertices[i+19]-y,ez=vertices[i+20]-z
+  const det=dx*ey-dy*ex
+  if(Math.abs(det)<1e-9)continue
+  const face={x,y,z,dz,ez,ux:ey/det,uy:-ex/det,vx:-dy/det,vy:dx/det,material}
+  const left=Math.floor(Math.min(x,x+dx,x+ex)*16),right=Math.floor(Math.max(x,x+dx,x+ex)*16)
+  const top=Math.floor(Math.min(y,y+dy,y+ey)*16),bottom=Math.floor(Math.max(y,y+dy,y+ey)*16)
+  for(let a=left;a<=right;a++)for(let b=top;b<=bottom;b++){
+   const key=a*512+b
+   if(!footCells.has(key))footCells.set(key,[])
+   footCells.get(key).push(face)
+  }
+ }
+}
+function footSupport(x,y){
+ const result=[x,y,groundZ(x,y)]
+ const faces=footCells.get(Math.floor(x*16)*512+Math.floor(y*16))
+ if(!faces)return result
+ for(const f of faces){
+  const u=(x-f.x)*f.ux+(y-f.y)*f.uy,v=(x-f.x)*f.vx+(y-f.y)*f.vy
+  if(u<0||v<0||u+v>1)continue
+  const z=f.z+u*f.dz+v*f.ez
+  if(z>result[2]){result[2]=z;result.material=f.material}
+ }
+ return result
+}
+function foothold(center,q){
+ const support=footSupport(q[0],q[1])
+ if(!support.material||support[2]-center[2]<.027)return support
+ // Keep the ankle below the hip when the face is too high to step onto.
+ for(let i=1;i<=12;i++){
+  const t=i/16
+  const candidate=footSupport(q[0]+(center[0]-q[0])*t,q[1]+(center[1]-q[1])*t)
+  if(!candidate.material||candidate[2]-center[2]<.024)return candidate
+ }
+ return snap(center)
+}
 // Separate deterministic scenery stream. Drawing extra detail never changes enemy spawns.
 function groveRandom(x,y){
  let state=(Math.imul(x+37,198491317)^Math.imul(y+81,6542989))>>>0
@@ -82,26 +125,32 @@ function forestModel(o,rng){
  }
 }
 function meadow(x,y,rng){
+ const key=x*20+y,register=!indexedMeadows.has(key)
+ indexedMeadows.add(key)
  const stones=[0x535c60,0x808689,0xb9b4a4]
  for(let i=0;i<295;i++){
   const px=x+rng(),py=y+rng(),p=point(px,py)
-  if(wet(p))continue
+  if(wet(p)||deckDistance(px,py)<.012)continue
   const damp=p[2]<-.105
   const patch=.5+.24*sin(15*px+sin(py*9))+.24*cos(18*py+px*7)
   if(i<5&&!damp&&Math.hypot(px,py)>.33){
    const f=frameAt(p)
+   const first=vertices.length
    crag(f,0,0,.003,.012,.009,.009,stones,rng)
+   if(register)indexSupports(first,'stone')
    continue
   }
   if(i===6&&!damp&&Math.hypot(px,py)>.46&&!solid(p,.10)){
    const f=frameAt(p),a=tau*rng(),dx=.081*cos(a),dy=.081*sin(a)
    const za=groundZ(px-dx,py-dy)-p[2]+.012,zb=groundZ(px+dx,py+dy)-p[2]+.012
    const start=[-dx,-dy,za],end=[dx,dy,zb]
+   const first=vertices.length
    branch(f,start,end,.018,.016,0x68422d,7)
    const ext=scale(unit(add(end,start,-1)),.001)
    branch(f,end,add(end,ext),.013,.013,0xd8a262,7)
    branch(f,start,add(start,ext,-1),.015,.015,0xc38a4b,7)
    branch(f,[0,0,(za+zb)*.5],[dy*.33,-dx*.33,(za+zb)*.5+.024],.006,.003,0x65402d)
+   if(register)indexSupports(first,'wood')
    continue
   }
   if(patch<.19&&rng()<.77)continue
@@ -116,17 +165,43 @@ function meadow(x,y,rng){
   }
  }
 }
+function testPlatform(){
+ const f=frameAt([0,-.22,deckZ])
+ block(f,0,0,-.012,.56,.198,.025,0x253337)
+ for(const sign of [-1,1]){
+  block(f,0,sign*.094,.0015,.55,.005,.002,0x73868a)
+  for(let i=-2;i<=2;i++)block(f,i*.11,sign*.094,.003,.035,.004,.002,0xffb759)
+ }
+ const accents=[0x5de4dd,0x63bbff,0xffb342,0xff8065,0xffbc52]
+ testBays.forEach(({x},i)=>{
+  block(f,x,0,.001,.105,.174,.002,0x425255)
+  block(f,x,0,.002,.10,.112,.002,0x233136)
+  for(const sign of [-1,1]){
+   block(f,x+sign*.048,0,.003,.002,.11,.001,0x637879)
+   block(f,x,sign*.056,.003,.098,.002,.001,0x637879)
+  }
+  block(f,x,.07,.003,.061,.004,.002,accents[i])
+ })
+}
 function landscape(){
+ footCells.clear();indexedMeadows.clear()
  for(let y=-EDGE;y<EDGE;y++)for(let x=-EDGE;x<EDGE;x++){
   const rng=groveRandom(x,y)
   for(let j=0;j<16;j++)for(let i=0;i<16;i++){
    const a=x+i*STEP,b=y+j*STEP
    quad(point(a,b),point(a+STEP,b),point(a+STEP,b+STEP),point(a,b+STEP),0x8ccc68)
   }
+  if(x===0&&y===-1)testPlatform()
   const firstObject=vertices.length/9
+  if(x===0&&y===-1){
+   const start=vertices.length
+   forestModel(sampleRock,groveRandom(0,-1))
+   indexSupports(start,'stone')
+  }
   for(const o of chunks.get(x*20+y)||[]){
    const start=vertices.length
    forestModel(o,rng)
+   if(o.type==='rock')indexSupports(start,'stone')
    // Encode standing trees separately from grass tips and rock geometry.
    if(o.type==='tree'){
     for(let i=start+8;i<vertices.length;i+=9)vertices[i]=-1-vertices[i]

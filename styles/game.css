@@ -164,3 +164,7 @@ dialog.inventory{width:min(990px,96vw)}
 #roster [data-state="Libre"]:before,#roster [data-state="Sin señal"]:before{background:transparent;box-shadow:0 0 0 1px currentColor}
 #body details{margin-top:18px;color:#b3c7c6;font-size:13px}
 #body summary{cursor:pointer}
+
+#partFocus{position:absolute;pointer-events:none;z-index:3;transform:translate(-50%,-100%);padding:5px 9px;border-radius:5px;color:#caffee;background:#0b191ce6;font:600 12px system-ui;white-space:nowrap}
+#partFocus:after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#8affdb}
+body:has(dialog[open]) #partFocus{display:none}

@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="styles/menus.css">
 <body class="lobby">
 
-<canvas></canvas><canvas id="scene"></canvas><span id="marker" style="position:absolute;pointer-events:none;font-size:24px"></span><div id="reticle"></div><header id="vitals">
+<canvas></canvas><canvas id="scene"></canvas><span id="marker" style="position:absolute;pointer-events:none;font-size:24px"></span><div id="partFocus" hidden></div><div id="reticle"></div><header id="vitals">
 <button id="radar" onclick="menu('m')" title="Mapa del valle (M)" aria-label="Ampliar mapa"><canvas id="mini" width="248" height="248"></canvas></button>
 <div class="readout"><div class="row"><small id="clock"></small><small id="status"></small></div><section title="Vida" style="--c:#9ce6c1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6Z M8 12h8 M12 8v8"/></svg><i aria-label="Vida"><em></em></i><strong></strong></section><section title="Batería" style="--c:#e0ee96"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2L5 14h6l-1 8 9-12h-6Z"/></svg><i aria-label="Batería"><em></em></i><strong></strong></section><div class="row"><small id="solar"></small><small id="goal"></small></div></div></header>
 <nav><button id="coop" onclick="menu('coop')">Coop</button><span id="fps">— FPS</span><button id="lamp" onclick="press('t');keys.delete('t')" title="Linterna (T)" aria-label="Linterna"><svg viewBox="0 0 24 24"><path d="M3 7q10-7 10 5T3 17ZM16 7l5-2M16 12h6M16 17l5 2"/></svg></button><button onclick="menu('tab')" title="Inventario (Tab)" aria-label="Inventario"><svg viewBox="0 0 24 24"><path d="M9 6V4a3 2 0 0 1 6 0v2M5 21h14V10a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4ZM8 21v-7h8v7M9 10h6"/></svg></button><button id="pauseGame" onclick="pause()" aria-label="Pausar partida" aria-keyshortcuts="P Escape" title="Pausar (P o Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><kbd>Esc</kbd></button></nav>
@@ -22,6 +22,7 @@
 <script defer src="src/world/visibility.js"></script>
 <script defer src="src/ui/map.js"></script>
 <script defer src="src/player/modules.js"></script>
+<script defer src="src/world/mining.js"></script>
 <script defer src="src/ui/inventory.js"></script>
 <script defer src="src/ui/menus.js"></script>
 <script defer src="src/player/keyboard.js"></script>

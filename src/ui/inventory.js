@@ -15,8 +15,8 @@ function art(kind){
  pieces+=rect(44,11,8,42,white)
  }else if(kind==='scanner'){
  pieces='<circle cx="48" cy="32" r="23" fill="#173e41" stroke="currentColor" stroke-width="3"/><path d="M48 10v44M26 32h44M48 32l15-15" stroke="currentColor" stroke-width="2"/><circle cx="39" cy="21" r="4" fill="white"/>'
- }else if(kind==='claw'){
-  pieces=rect(15,20,36,26,iron)+rect(43,16,31,7,tone)+rect(43,42,31,7,tone)+rect(69,20,6,8,white)+rect(69,36,6,8,white)+rect(24,27,18,12,dark)
+ }else if(kind==='mining'){
+  pieces=rect(12,19,56,26,iron)+rect(21,23,60,18,dark)+rect(30,16,23,32,'#ed9639')+rect(75,24,9,16,'#ffce66')
  }else if(kind==='repair'){
  pieces=rect(20,16,56,37,iron)+rect(24,20,48,29,dark)+rect(44,23,8,23,tone)+rect(36,31,24,7,tone)
 
@@ -113,12 +113,12 @@ function inventory(){
  const title=i=>i===2?(batteries[batteryIndex]?.name||'Vacío'):(modules[mounts[i]]?.name||'Vacío')
  const diagram=bayNames.map((name,i)=>{
   const id=i===2?batteryIndex:mounts[i],empty=id<0
-  const icon=empty?'':art(i===2?'battery':id===SHIELD?'shield':['g0','g1','scanner','repair','claw'][id])
+  const icon=empty?'':art(i===2?'battery':id===SHIELD?'shield':['g0','g1','scanner','repair','mining'][id])
   const attr=' data-bay="'+i+'" aria-pressed="'+(i===bay)+'" '+(service&&i!==2?'disabled':'')
   return '<button class="port'+(empty?' empty':'')+'" id="port'+i+'"'+attr+'>'+icon+'<span><small>0'+(i+1)+' · '+name+'</small><b>'+title(i)+'</b></span></button>'+
    '<button class="pin" id="pin'+i+'"'+attr+' aria-label="'+name+' · '+title(i)+'">'+(empty?'+':i+1)+'</button>'
  }).join('')
- body.innerHTML='<div class="bench"><div><div class="stand"><div class="diagram"><canvas id="model" width="960" height="800"></canvas><svg class="wire" viewBox="0 0 960 800" aria-hidden="true"></svg>'+diagram+'</div></div><div class="cargo"><span>Chasis <strong>'+Math.ceil(hp)+'%</strong></span><span>Carga <strong>'+Math.ceil(energy)+'%</strong></span></div></div><div id="components"></div></div>'
+ body.innerHTML='<div class="bench"><div><div class="stand"><div class="diagram"><canvas id="model" width="960" height="800"></canvas><svg class="wire" viewBox="0 0 960 800" aria-hidden="true"></svg>'+diagram+'</div></div><div class="cargo"><span>Cobre <strong>'+copper+'</strong></span><span>Chasis <strong>'+Math.ceil(hp)+'%</strong></span><span>Carga <strong>'+Math.ceil(energy)+'%</strong></span></div></div><div id="components"></div></div>'
  const box=$('#components')
  function action(label,fn,cls=''){
   const button=document.createElement('button');button.className=cls;button.textContent=label
@@ -132,13 +132,13 @@ function inventory(){
   function row(id,label,detail,fn){
    const btn=document.createElement('button')
    btn.className='modrow'+(mounts[bay]===id?' attached':'')
-   btn.innerHTML=art(id===SHIELD?'shield':['g0','g1','scanner','repair','claw'][id])+'<span>'+partName(id)+'<small>'+detail+'</small></span><b>'+label+'</b>'
+   btn.innerHTML=art(id===SHIELD?'shield':['g0','g1','scanner','repair','mining'][id])+'<span>'+partName(id)+'<small>'+detail+'</small></span><b>'+label+'</b>'
    btn.disabled=!fn
    if(fn)btn.onclick=()=>{fn();inventory()}
    box.append(btn)
   }
   const current=mounts[bay]
-  const description=id=>id===SHIELD?"E · Activar o apagar · 3% por golpe":id<2?guns[id].ammo+' / '+guns[id].max+' · Reserva '+guns[id].reserve:['Detecta recursos','+25 de vida · −4 de batería','Levanta y gira módulos'][id-2]
+  const description=id=>id===4?"Mantén clic izquierdo sobre una veta":id===SHIELD?"E · Activar o apagar · 3% por golpe":id<2?guns[id].ammo+' / '+guns[id].max+' · Reserva '+guns[id].reserve:['Detecta recursos','+25 de vida · −4 de batería'][id-2]
   line('0'+(bay+1)+' / Anclaje '+bayNames[bay].toLowerCase(),'tag')
   if(current>=0)row(current,'Expulsar',description(current),()=>fitSide(bay,-1))
   else line('Disponible para acoplar','note')
@@ -146,9 +146,9 @@ function inventory(){
   if(field.length)line('Al alcance · '+field.length,'tag')
   else line('No hay módulos laterales cerca. Busca las marcas verdes en el mapa.','note')
   for(const o of field){
-   row(o.id,current<0?'Acoplar':'Cambiar',o===held?'En la pinza':Math.round(dist(pos,o.p)*100)+' m · '+description(o.id),()=>fitSide(bay,o.id))
+   row(o.id,current<0?'Acoplar':'Cambiar',o===held?'En el rayo':Math.round(dist(pos,o.p)*100)+' m · '+description(o.id),()=>fitSide(bay,o.id))
   }
-  line('Cambiar expulsa la pieza anterior al suelo. Con la multiherramienta, apunta con clic derecho, levanta o suelta con el izquierdo y gira con R.','note')
+  line('Mira hacia una pieza cercana y pulsa F para acoplarla. X atrae o suelta y R gira.','note')
  }else{
   line('03 / Trasero · '+(service?'Apagado':'Encendido'),'tag')
   if(confirmPull){

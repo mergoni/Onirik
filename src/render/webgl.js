@@ -64,6 +64,26 @@ function setup(){
  uniform vec2 eye;
  uniform mat3 view;
  void main(){
+ if(auraPass>1.5){
+  vec2 uv=base.xy;
+  vec2 p=(uv-.5)*vec2(5.4,3.6);
+  vec2 period=vec2(1.73205,1.);
+  vec2 a=mod(p,period)-period*.5;
+  vec2 b=mod(p+period*.5,period)-period*.5;
+  vec2 cell=abs(dot(a,a)<dot(b,b)?a:b);
+  float edge=.5-max(cell.y,dot(cell,vec2(.866025,.5)));
+  vec2 sides=min(uv,1.-uv)*vec2(5.4,3.6);
+  float rim=min(sides.x,sides.y);
+  float line=1.-smoothstep(.005,.025,min(edge,rim*.58));
+  float glow=exp(-max(0.,min(edge,rim)) * 19.);
+  vec3 grid=abs(fract(vec3(p.x,p.y+.57735*p.x,p.y-.57735*p.x)*4.)-.5);
+  float mesh=1.-smoothstep(.012,.055,min(grid.x,min(grid.y,grid.z)));
+  float pulse=.5+.5*sin(uv.y*6.-clock*2.);
+  vec3 blue=vec3(.018,.19,.48)*(.23+.07*pulse+.38*mesh+.59*glow);
+  vec3 light=blue+vec3(.24,.67,.88)*line+vec3(.4,.65,.7)*(1.-smoothstep(.012,.056,length(cell-vec2(.289,.5))));
+  gl_FragColor=vec4(light+base.z*vec3(.17,.37,.48),0.);
+  return;
+ }
  if(auraPass>.5){
   float radius=length(base.xy*2.-1.);
   float halo=exp(-radius*radius*7.)*(1.-smoothstep(.68,1.,radius));
@@ -77,7 +97,7 @@ function setup(){
   vec3 center=view*vec3(0.,0.,robotHeight);
   float ratio=(cameraDistance-q.z)/max(.01,cameraDistance-center.z);
   vec2 offset=(q.xy+vec2(shoulder,0.))/max(.01,ratio)-center.xy-vec2(shoulder,0.);
-  float radius=length(offset/vec2(.093,.106));
+  float radius=length(offset/vec2(.17,.194));
   float opening=smoothstep(.105,.17,q.z)*(1.-smoothstep(.77,1.15,radius));
   if(opening>fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984))))discard;
  }

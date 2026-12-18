@@ -14,7 +14,7 @@ function drawPartner(p){
   const now=performance.now()
   const dt=clamp((now-(companionRig.lastFrame??now-16))/1000,.001,.05)
   companionRig.lastFrame=now
-  advanceRig(pos,false,dt,elapsed);bot(pos,false)
+  advanceRig(pos,false,dt,elapsed);bot(pos,false,p.drops.find(o=>o.carried)||null)
   const f=frameAt(pos,down)
   block(f,0,0,.145+height,.084,.006,.008,0x183437)
   block(f,0,0,.151+height,.084*clamp(p.hp/100,0,1),.006,.006,p.slot===2?0xffbe72:0x54ffff)
